@@ -1,0 +1,614 @@
+{
+  "name": "Customer Review Analysis with Gemini",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "04fe17e8-9c0b-4b3c-8dd8-6891affd0545",
+      "name": "Start Analysis",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        112
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "1FXHcyBD8vG0Z2MZaAjmp9qpkDpdP2CbYI9c9OWwc9_c",
+          "cachedResultName": "Customer Feedbac",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1FXHcyBD8vG0Z2MZaAjmp9qpkDpdP2CbYI9c9OWwc9_c/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gid=0",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1FXHcyBD8vG0Z2MZaAjmp9qpkDpdP2CbYI9c9OWwc9_c/edit#gid=0"
+        },
+        "options": {}
+      },
+      "id": "c2f5d74e-89d8-4820-a9db-e3c8f03aac05",
+      "name": "Read Reviews",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        224,
+        112
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "1NGPuv1KDxfOIIof",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.Review }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            },
+            {
+              "leftValue": "={{ $json.Customer }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "38f1d485-4bc9-4938-85bb-22b6f5a9e651",
+      "name": "Keep Rows With a Review",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.4,
+      "position": [
+        448,
+        112
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Analyze this customer review.\nCustomer: {{ $json.Customer }}\nRating (1-5): {{ $json.Rating }}\nReview: {{ $json.Review }}\n\nReturn the sentiment (Positive, Neutral or Negative), the best-fitting category and a one-sentence summary.",
+        "hasOutputParser": true,
+        "messages": {
+          "messageValues": [
+            {
+              "message": "You are a customer feedback analyst. Classify each review strictly using the allowed labels. Complaints about damage, wrong items, delays or refunds are Negative."
+            }
+          ]
+        },
+        "batching": {
+          "batchSize": 3,
+          "delayBetweenBatches": 1000
+        }
+      },
+      "id": "5106bd8f-99f4-4f13-ba21-2751c326a074",
+      "name": "Analyze Review with Gemini",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        752,
+        112
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "options": {
+          "temperature": 0.2
+        }
+      },
+      "id": "31b53b39-8e50-49c9-b65d-2b9531178cd8",
+      "name": "Gemini Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        768,
+        336
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": null,
+          "name": "Gateway credits",
+          "__aiGatewayManaged": true
+        }
+      }
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\"type\":\"object\",\"properties\":{\"sentiment\":{\"type\":\"string\",\"enum\":[\"Positive\",\"Neutral\",\"Negative\"]},\"category\":{\"type\":\"string\",\"enum\":[\"Product Quality\",\"Delivery\",\"Refund\",\"Customer Service\",\"Packaging\",\"Pricing\",\"Other\"]},\"summary\":{\"type\":\"string\",\"description\":\"One short sentence summarising the review\"}},\"required\":[\"sentiment\",\"category\",\"summary\"]}"
+      },
+      "id": "9c7ff4cf-5154-4d0a-a9f6-1b9c8bddc4f4",
+      "name": "Analysis Format",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        896,
+        336
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a1",
+              "name": "ID",
+              "value": "={{ $('Read Reviews').item.json.ID }}",
+              "type": "string"
+            },
+            {
+              "id": "a2",
+              "name": "Customer",
+              "value": "={{ $('Read Reviews').item.json.Customer }}",
+              "type": "string"
+            },
+            {
+              "id": "a3",
+              "name": "Review",
+              "value": "={{ $('Read Reviews').item.json.Review }}",
+              "type": "string"
+            },
+            {
+              "id": "a4",
+              "name": "Rating",
+              "value": "={{ $('Read Reviews').item.json.Rating }}",
+              "type": "number"
+            },
+            {
+              "id": "a5",
+              "name": "Sentiment",
+              "value": "={{ $json.output.sentiment }}",
+              "type": "string"
+            },
+            {
+              "id": "a6",
+              "name": "Category",
+              "value": "={{ $json.output.category }}",
+              "type": "string"
+            },
+            {
+              "id": "a7",
+              "name": "Summary",
+              "value": "={{ $json.output.summary }}",
+              "type": "string"
+            },
+            {
+              "id": "a8",
+              "name": "Processed At",
+              "value": "={{ $now.toFormat('yyyy-MM-dd HH:mm') }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "9aa022ad-91b5-453b-9111-7bc7da5eef5b",
+      "name": "Combine Review and Analysis",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1104,
+        112
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "combinator": "or",
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.Sentiment }}",
+              "rightValue": "Negative",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            },
+            {
+              "leftValue": "={{ $json.Rating }}",
+              "rightValue": 2,
+              "operator": {
+                "type": "number",
+                "operation": "lte"
+              }
+            }
+          ]
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "663bea76-685f-40f6-ad86-07aab1174c10",
+      "name": "Is Negative?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1328,
+        112
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "1FXHcyBD8vG0Z2MZaAjmp9qpkDpdP2CbYI9c9OWwc9_c",
+          "cachedResultName": "Customer Feedback",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1FXHcyBD8vG0Z2MZaAjmp9qpkDpdP2CbYI9c9OWwc9_c/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Negative Reviews"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "schema": [
+            {
+              "id": "ID",
+              "displayName": "ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "Customer",
+              "displayName": "Customer",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "Review",
+              "displayName": "Review",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "Rating",
+              "displayName": "Rating",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "Sentiment",
+              "displayName": "Sentiment",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "Category",
+              "displayName": "Category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "Summary",
+              "displayName": "Summary",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "Processed At",
+              "displayName": "Processed At",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "77539b88-a929-4d50-b57a-07827306ca56",
+      "name": "Save Negative Reviews",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1552,
+        16
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "1NGPuv1KDxfOIIof",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "1FXHcyBD8vG0Z2MZaAjmp9qpkDpdP2CbYI9c9OWwc9_c",
+          "cachedResultName": "Customer Feedback",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1FXHcyBD8vG0Z2MZaAjmp9qpkDpdP2CbYI9c9OWwc9_c/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Positive Reviews"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "schema": [
+            {
+              "id": "ID",
+              "displayName": "ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "Customer",
+              "displayName": "Customer",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "Review",
+              "displayName": "Review",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "Rating",
+              "displayName": "Rating",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "Sentiment",
+              "displayName": "Sentiment",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "Category",
+              "displayName": "Category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "Summary",
+              "displayName": "Summary",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "Processed At",
+              "displayName": "Processed At",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "722d5218-3860-40ff-86c6-ec2b8d301eaf",
+      "name": "Save Positive & Neutral Reviews",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1552,
+        208
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "1NGPuv1KDxfOIIof",
+          "name": "Google Sheets account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Start Analysis": {
+      "main": [
+        [
+          {
+            "node": "Read Reviews",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Reviews": {
+      "main": [
+        [
+          {
+            "node": "Keep Rows With a Review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Keep Rows With a Review": {
+      "main": [
+        [
+          {
+            "node": "Analyze Review with Gemini",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analyze Review with Gemini": {
+      "main": [
+        [
+          {
+            "node": "Combine Review and Analysis",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Analyze Review with Gemini",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analysis Format": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Analyze Review with Gemini",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Combine Review and Analysis": {
+      "main": [
+        [
+          {
+            "node": "Is Negative?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Negative?": {
+      "main": [
+        [
+          {
+            "node": "Save Negative Reviews",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Save Positive & Neutral Reviews",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "6ef0a986-fdc5-4248-892e-9fe651edd070",
+  "meta": {
+    "instanceId": "756a3da7418f1d44a8b45bec84328c56e83ccf2cfd0dc9059db427742b058bea"
+  },
+  "nodeGroups": [
+    {
+      "id": "80e3fe37-d4e4-46d4-854d-7d728134074c",
+      "name": "Load customer reviews",
+      "nodeIds": [
+        "c2f5d74e-89d8-4820-a9db-e3c8f03aac05",
+        "38f1d485-4bc9-4938-85bb-22b6f5a9e651"
+      ],
+      "description": "Reads every row from the feedback sheet and skips blank rows or notes without a customer review"
+    },
+    {
+      "id": "859375ff-6f79-455a-a2a6-3935ebbba512",
+      "name": "Analyze each review",
+      "nodeIds": [
+        "5106bd8f-99f4-4f13-ba21-2751c326a074",
+        "31b53b39-8e50-49c9-b65d-2b9531178cd8",
+        "9c7ff4cf-5154-4d0a-a9f6-1b9c8bddc4f4",
+        "9aa022ad-91b5-453b-9111-7bc7da5eef5b"
+      ],
+      "description": "Labels sentiment, category and a one-line summary per review, then joins the labels with the original row"
+    }
+  ],
+  "id": "zCZu7UqT6RHvVsjj",
+  "tags": []
+}
